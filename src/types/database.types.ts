@@ -392,6 +392,36 @@ export interface Database {
         }
         Relationships: []
       }
+      organization_registration_reviews: {
+        Row: {
+          id: string
+          organization_id: string
+          reviewer_id: string
+          action: 'submitted' | 'assigned' | 'under_review' | 'changes_requested' | 'verified' | 'rejected' | 'suspended' | 'reinstated'
+          public_note: string | null
+          internal_note: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          reviewer_id: string
+          action: 'submitted' | 'assigned' | 'under_review' | 'changes_requested' | 'verified' | 'rejected' | 'suspended' | 'reinstated'
+          public_note?: string | null
+          internal_note?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          reviewer_id?: string
+          action?: 'submitted' | 'assigned' | 'under_review' | 'changes_requested' | 'verified' | 'rejected' | 'suspended' | 'reinstated'
+          public_note?: string | null
+          internal_note?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       rooms: {
         Row: {
           id: string
