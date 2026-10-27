@@ -18,6 +18,8 @@ export default function RoomsPage() {
   const [query, setQuery] = useState('')
   const [roomType, setRoomType] = useState('all')
   const [ownerType, setOwnerType] = useState('all')
+  const [selectedDept, setSelectedDept] = useState('all')
+  const [departments, setDepartments] = useState<{ id?: string; name: string; code: string }[]>([])
   const [minCapacity, setMinCapacity] = useState('')
   const [facility, setFacility] = useState('all')
   const [date, setDate] = useState('')
@@ -25,20 +27,55 @@ export default function RoomsPage() {
   const [endTime, setEndTime] = useState('')
   const [busyRoomIds, setBusyRoomIds] = useState<Set<string>>(new Set())
 
+  const DEFAULT_RUET_DEPTS = [
+    { code: 'CSE', name: 'Computer Science & Engineering' },
+    { code: 'EEE', name: 'Electrical & Electronic Engineering' },
+    { code: 'CE', name: 'Civil Engineering' },
+    { code: 'ME', name: 'Mechanical Engineering' },
+    { code: 'ECE', name: 'Electrical & Computer Engineering' },
+    { code: 'ETE', name: 'Electronics & Telecommunication Engineering' },
+    { code: 'IPE', name: 'Industrial & Production Engineering' },
+    { code: 'GCE', name: 'Glass & Ceramic Engineering' },
+    { code: 'MTE', name: 'Mechatronics Engineering' },
+    { code: 'ChE', name: 'Chemical Engineering' },
+    { code: 'MSE', name: 'Materials Science & Engineering' },
+    { code: 'ARCH', name: 'Architecture' },
+    { code: 'URP', name: 'Urban & Regional Planning' },
+    { code: 'BECM', name: 'Building Engineering & Construction Management' },
+    { code: 'MATH', name: 'Mathematics' },
+    { code: 'PHY', name: 'Physics' },
+    { code: 'CHEM', name: 'Chemistry' },
+    { code: 'HUM', name: 'Humanities' },
+  ]
+
   useEffect(() => {
     const load = async () => {
       const supabase = createClient()
-      const { data, error } = await supabase
-        .from('rooms')
-        .select('*, facility_units(name, unit_type), room_facilities(quantity, facility_catalog(name))')
-        .eq('is_active', true)
-        .order('name', { ascending: true })
+      const [roomsRes, deptsRes] = await Promise.all([
+        supabase
+          .from('rooms')
+          .select('*, facility_units(name, unit_type, department_id, departments(id, name, code)), room_facilities(quantity, facility_catalog(name))')
+          .eq('is_active', true)
+          .order('name', { ascending: true }),
+        supabase
+          .from('departments')
+          .select('id, name, code')
+          .eq('is_active', true)
+          .order('code', { ascending: true }),
+      ])
 
-      if (error) {
+      if (roomsRes.error) {
         setError('Could not load rooms. Try again in a moment.')
       } else {
-        setRooms((data ?? []) as unknown as RoomListItem[])
+        setRooms((roomsRes.data ?? []) as unknown as RoomListItem[])
       }
+
+      if (deptsRes.data && deptsRes.data.length > 0) {
+        setDepartments(deptsRes.data)
+      } else {
+        setDepartments(DEFAULT_RUET_DEPTS)
+      }
+
       setLoading(false)
     }
     load()
@@ -94,6 +131,19 @@ export default function RoomsPage() {
     }
     if (roomType !== 'all' && room.room_type !== roomType) return false
     if (ownerType !== 'all' && room.facility_units?.unit_type !== ownerType) return false
+    if (ownerType === 'department' && selectedDept !== 'all') {
+      const deptCode = room.facility_units?.departments?.code?.toLowerCase()
+      const unitName = (room.facility_units?.name ?? '').toLowerCase()
+      const roomCode = (room.room_code ?? '').toLowerCase()
+      const targetCode = selectedDept.toLowerCase()
+
+      const matches =
+        deptCode === targetCode ||
+        unitName.includes(targetCode) ||
+        roomCode.startsWith(targetCode)
+
+      if (!matches) return false
+    }
     if (minCapacity && room.capacity < Number(minCapacity)) return false
     if (facility !== 'all' && !room.room_facilities?.some((f) => f.facility_catalog?.name === facility)) return false
     if (windowReady && busyRoomIds.has(room.id)) return false
@@ -104,6 +154,7 @@ export default function RoomsPage() {
     setQuery('')
     setRoomType('all')
     setOwnerType('all')
+    setSelectedDept('all')
     setMinCapacity('')
     setFacility('all')
     setDate('')
@@ -119,7 +170,7 @@ export default function RoomsPage() {
 
         <div className="glass-card rounded-2xl p-4 mt-6 border border-slate-200/80 dark:border-slate-800">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="relative md:col-span-6">
+            <div className={`relative ${ownerType === 'department' ? 'md:col-span-4' : 'md:col-span-6'}`}>
               <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
               <input
                 type="search"
@@ -136,11 +187,38 @@ export default function RoomsPage() {
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
-            <select aria-label="Owner" value={ownerType} onChange={(e) => setOwnerType(e.target.value)} className={`${selectClass} md:col-span-2`}>
+            <select
+              aria-label="Owner"
+              value={ownerType}
+              onChange={(e) => {
+                setOwnerType(e.target.value)
+                if (e.target.value !== 'department') {
+                  setSelectedDept('all')
+                }
+              }}
+              className={`${selectClass} md:col-span-2`}
+            >
               <option value="all">Central + dept.</option>
               <option value="central">Central</option>
               <option value="department">Departmental</option>
             </select>
+
+            {ownerType === 'department' && (
+              <select
+                aria-label="Department"
+                value={selectedDept}
+                onChange={(e) => setSelectedDept(e.target.value)}
+                className={`${selectClass} md:col-span-2 border-[#1D4ED8] dark:border-[#3B82F6] font-bold text-[#1D4ED8] dark:text-[#60A5FA]`}
+              >
+                <option value="all">All Depts</option>
+                {departments.map((dept) => (
+                  <option key={dept.code} value={dept.code}>
+                    {dept.code}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <input
               type="number"
               min={1}

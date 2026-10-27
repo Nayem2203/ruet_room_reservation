@@ -16,7 +16,12 @@ export interface RoomSummary {
   buffer_after_minutes: number
   advance_booking_days: number
   cancellation_policy: string | null
-  facility_units: { name: string; unit_type: string } | null
+  facility_units: {
+    name: string
+    unit_type: string
+    department_id?: string | null
+    departments?: { id?: string; name?: string; code?: string } | null
+  } | null
 }
 
 export interface BusySlot {
