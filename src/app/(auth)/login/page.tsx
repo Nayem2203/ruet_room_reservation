@@ -58,9 +58,6 @@ export default function LoginPage() {
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Sign In to RUET Rooms
           </h1>
-          <p className="text-xs text-slate-500 mt-1.5 font-medium">
-            Official Academic & Administrative Facility Portal
-          </p>
         </div>
 
         {/* Login Form Card */}

@@ -56,15 +56,9 @@ export default function OrganizationsDirectoryPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-[#60A5FA]">
-              Directorate of Students Welfare (DSW) Affiliated
-            </span>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-1">
-              Clubs & University Organizations
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Clubs
             </h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Browse officially recognized student clubs, technical societies, and departmental teams at RUET
-            </p>
           </div>
 
           <div className="flex space-x-3">
