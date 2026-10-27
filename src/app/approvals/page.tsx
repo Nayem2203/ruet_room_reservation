@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Inbox } from 'lucide-react'
+import { Inbox, Shield } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { callRpc } from '@/lib/supabase/rpc'
 import { Button } from '@/components/ui/button'
@@ -28,6 +28,7 @@ export default function ApprovalsPage() {
   const [rows, setRows] = useState<QueueRow[]>([])
   const [loading, setLoading] = useState(true)
   const [signedIn, setSignedIn] = useState(true)
+  const [isApprover, setIsApprover] = useState<boolean | null>(null)
   const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
@@ -36,6 +37,23 @@ export default function ApprovalsPage() {
       const { data: auth } = await supabase.auth.getUser()
       if (!auth.user) {
         setSignedIn(false)
+        setLoading(false)
+        return
+      }
+
+      // Check user role
+      const { data: roles } = await supabase
+        .from('role_assignments')
+        .select('role_key')
+        .eq('user_id', auth.user.id)
+        .is('revoked_at', null)
+
+      const approver = (roles ?? []).some((r: { role_key: string }) =>
+        ['approver', 'department_admin', 'facility_admin', 'super_admin'].includes(r.role_key)
+      )
+      setIsApprover(approver)
+
+      if (!approver) {
         setLoading(false)
         return
       }
@@ -70,6 +88,31 @@ export default function ApprovalsPage() {
       </div>
     )
   }
+
+  if (!loading && isApprover === false) {
+    return (
+      <div className="min-h-screen bg-ambient-glow py-20">
+        <div className="max-w-md mx-auto px-4 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 flex items-center justify-center mx-auto mb-4 shadow-sm">
+            <Shield className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Approver Queue Restricted</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
+            This review queue is designated exclusively for appointed departmental heads, lab in-charges, and university authorities. Your profile is currently registered as a general applicant.
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/my-requests">
+              <Button variant="primary" size="md">Go to My Bookings</Button>
+            </Link>
+            <Link href="/rooms">
+              <Button variant="outline" size="md">Browse Rooms</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
 
   return (
     <div className="min-h-screen bg-ambient-glow py-10">

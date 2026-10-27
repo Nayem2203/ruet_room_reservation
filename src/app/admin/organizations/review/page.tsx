@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import {
   Shield,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+
 
 interface PendingOrg {
   id: string
@@ -27,6 +29,7 @@ export default function OrganizationReviewDashboard() {
   const router = useRouter()
   const [orgs, setOrgs] = useState<PendingOrg[]>([])
   const [loading, setLoading] = useState(true)
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null)
   const [selectedOrg, setSelectedOrg] = useState<PendingOrg | null>(null)
   const [action, setAction] = useState<'verified' | 'changes_requested' | 'rejected' | 'under_review'>('verified')
   const [publicNote, setPublicNote] = useState('')
@@ -44,6 +47,23 @@ export default function OrganizationReviewDashboard() {
 
       if (!user) {
         router.push('/login?next=/admin/organizations/review')
+        return
+      }
+
+      // Check role assignment
+      const { data: roles } = await supabase
+        .from('role_assignments')
+        .select('role_key')
+        .eq('user_id', user.id)
+        .is('revoked_at', null)
+
+      const ok = (roles ?? []).some((r: { role_key: string }) =>
+        ['super_admin', 'facility_admin', 'department_admin'].includes(r.role_key)
+      )
+      setIsAuthorized(ok)
+
+      if (!ok) {
+        if (!ignore) setLoading(false)
         return
       }
 
@@ -66,6 +86,7 @@ export default function OrganizationReviewDashboard() {
         setLoading(false)
       }
     }
+
 
     loadApplications()
 
@@ -124,6 +145,30 @@ export default function OrganizationReviewDashboard() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (!loading && isAuthorized === false) {
+    return (
+      <div className="min-h-screen bg-ambient-glow py-20">
+        <div className="max-w-md mx-auto px-4 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-600 flex items-center justify-center mx-auto mb-4 shadow-sm">
+            <Shield className="w-7 h-7" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Reviewer Portal Restricted</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
+            This verification portal is designated exclusively for Directorate of Students' Welfare (DSW) and appointed university reviewers. Your account is registered as a general applicant.
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/organizations">
+              <Button variant="primary" size="md">Browse Organizations</Button>
+            </Link>
+            <Link href="/rooms">
+              <Button variant="outline" size="md">Browse Rooms</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (

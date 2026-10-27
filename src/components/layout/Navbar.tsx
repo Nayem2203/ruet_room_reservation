@@ -11,6 +11,7 @@ export const Navbar: React.FC = () => {
   const router = useRouter()
   const pathname = usePathname()
   const [user, setUser] = useState<{ id: string; email?: string; fullName?: string } | null>(null)
+  const [userRoles, setUserRoles] = useState<string[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -29,6 +30,17 @@ export const Navbar: React.FC = () => {
         })
     }
 
+    const fetchRoles = (userId: string) => {
+      supabase
+        .from('role_assignments')
+        .select('role_key')
+        .eq('user_id', userId)
+        .is('revoked_at', null)
+        .then(({ data }) => {
+          setUserRoles((data ?? []).map((r: { role_key: string }) => r.role_key))
+        })
+    }
+
     // Fetch initial user
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) {
@@ -38,8 +50,10 @@ export const Navbar: React.FC = () => {
           fullName: user.user_metadata?.full_name,
         })
         fetchUnread(user.id)
+        fetchRoles(user.id)
       } else {
         setUser(null)
+        setUserRoles([])
         setUnreadCount(0)
       }
       setLoading(false)
@@ -54,8 +68,10 @@ export const Navbar: React.FC = () => {
           fullName: session.user.user_metadata?.full_name,
         })
         fetchUnread(session.user.id)
+        fetchRoles(session.user.id)
       } else {
         setUser(null)
+        setUserRoles([])
         setUnreadCount(0)
       }
     })
@@ -64,6 +80,7 @@ export const Navbar: React.FC = () => {
       subscription.unsubscribe()
     }
   }, [pathname])
+
 
   const handleSignOut = async () => {
     const supabase = createClient()
@@ -74,6 +91,11 @@ export const Navbar: React.FC = () => {
   }
 
   const isActive = (path: string) => pathname === path
+
+  const canApprove = userRoles.some((r) => ['approver', 'department_admin', 'facility_admin', 'super_admin'].includes(r))
+  const canManage = userRoles.some((r) => ['department_admin', 'facility_admin', 'super_admin'].includes(r))
+  const canViewReports = userRoles.some((r) => ['super_admin', 'auditor', 'department_admin', 'facility_admin'].includes(r))
+  const canReviewOrgs = userRoles.some((r) => ['super_admin', 'facility_admin'].includes(r))
 
   return (
     <header className="sticky top-0 z-50 w-full glass-panel border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
@@ -122,41 +144,49 @@ export const Navbar: React.FC = () => {
                 >
                   My Bookings
                 </Link>
-                <Link
-                  href="/approvals"
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/approvals') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Approvals
-                </Link>
-                <Link
-                  href="/admin/rooms"
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/admin/rooms') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Manage
-                </Link>
-                <Link
-                  href="/admin/reports"
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    isActive('/admin/reports') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Reports
-                </Link>
+                {canApprove && (
+                  <Link
+                    href="/approvals"
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      isActive('/approvals') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Approvals
+                  </Link>
+                )}
+                {canManage && (
+                  <Link
+                    href="/admin/rooms"
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      isActive('/admin/rooms') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Manage
+                  </Link>
+                )}
+                {canViewReports && (
+                  <Link
+                    href="/admin/reports"
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                      isActive('/admin/reports') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Reports
+                  </Link>
+                )}
+                {canReviewOrgs && (
+                  <Link
+                    href="/admin/organizations/review"
+                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center ${
+                      isActive('/admin/organizations/review') ? 'text-[#0F766E] bg-teal-50 dark:bg-teal-950/40 dark:text-teal-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Shield className="w-3.5 h-3.5 mr-1" />
+                    Reviewer
+                  </Link>
+                )}
               </>
             )}
-            <Link
-              href="/admin/organizations/review"
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center ${
-                isActive('/admin/organizations/review') ? 'text-[#0F766E] bg-teal-50 dark:bg-teal-950/40 dark:text-teal-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              <Shield className="w-3.5 h-3.5 mr-1" />
-              Reviewer
-            </Link>
           </nav>
 
           {/* User & Auth Action Controls */}
@@ -243,27 +273,42 @@ export const Navbar: React.FC = () => {
               >
                 My Bookings
               </Link>
-              <Link
-                href="/approvals"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Approvals
-              </Link>
-              <Link
-                href="/admin/rooms"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Manage rooms
-              </Link>
-              <Link
-                href="/admin/reports"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                Operational Reports
-              </Link>
+              {canApprove && (
+                <Link
+                  href="/approvals"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Approvals
+                </Link>
+              )}
+              {canManage && (
+                <Link
+                  href="/admin/rooms"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Manage rooms
+                </Link>
+              )}
+              {canViewReports && (
+                <Link
+                  href="/admin/reports"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Operational Reports
+                </Link>
+              )}
+              {canReviewOrgs && (
+                <Link
+                  href="/admin/organizations/review"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Reviewer Dashboard
+                </Link>
+              )}
               <Link
                 href="/notifications"
                 onClick={() => setMobileMenuOpen(false)}
@@ -278,13 +323,6 @@ export const Navbar: React.FC = () => {
               </Link>
             </>
           )}
-          <Link
-            href="/admin/organizations/review"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            Reviewer Dashboard
-          </Link>
           <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
             {user ? (
               <div className="space-y-2">
