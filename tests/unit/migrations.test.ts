@@ -5,9 +5,9 @@ import path from 'path'
 describe('Supabase Migrations & Schema Integrity', () => {
   const migrationsDir = path.resolve(__dirname, '../../supabase/migrations')
 
-  it('should have all 8 migration files present', () => {
+  it('should have all 9 migration files present', () => {
     const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql'))
-    expect(files.length).toBe(8)
+    expect(files.length).toBe(9)
 
     expect(files).toContain('20261027000001_core_academic_units.sql')
     expect(files).toContain('20261027000002_profiles_and_roles.sql')
@@ -17,6 +17,7 @@ describe('Supabase Migrations & Schema Integrity', () => {
     expect(files).toContain('20261027000006_documents_notifications_audit.sql')
     expect(files).toContain('20261027000007_row_level_security.sql')
     expect(files).toContain('20261027000008_booking_engine.sql')
+    expect(files).toContain('20261027000009_reports_and_blocks.sql')
   })
 
   it('migration 001 should define faculties, departments, and facility_units', () => {

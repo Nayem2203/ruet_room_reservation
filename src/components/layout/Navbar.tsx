@@ -4,18 +4,30 @@ import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Building2, User, LogOut, Shield, Menu, X } from 'lucide-react'
+import { Building2, User, LogOut, Shield, Menu, X, Bell } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export const Navbar: React.FC = () => {
   const router = useRouter()
   const pathname = usePathname()
   const [user, setUser] = useState<{ id: string; email?: string; fullName?: string } | null>(null)
+  const [unreadCount, setUnreadCount] = useState(0)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const supabase = createClient()
+
+    const fetchUnread = (userId: string) => {
+      supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('recipient_user_id', userId)
+        .is('read_at', null)
+        .then(({ count }) => {
+          setUnreadCount(count ?? 0)
+        })
+    }
 
     // Fetch initial user
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -25,8 +37,10 @@ export const Navbar: React.FC = () => {
           email: user.email,
           fullName: user.user_metadata?.full_name,
         })
+        fetchUnread(user.id)
       } else {
         setUser(null)
+        setUnreadCount(0)
       }
       setLoading(false)
     })
@@ -39,15 +53,17 @@ export const Navbar: React.FC = () => {
           email: session.user.email,
           fullName: session.user.user_metadata?.full_name,
         })
+        fetchUnread(session.user.id)
       } else {
         setUser(null)
+        setUnreadCount(0)
       }
     })
 
     return () => {
       subscription.unsubscribe()
     }
-  }, [])
+  }, [pathname])
 
   const handleSignOut = async () => {
     const supabase = createClient()
@@ -122,6 +138,14 @@ export const Navbar: React.FC = () => {
                 >
                   Manage
                 </Link>
+                <Link
+                  href="/admin/reports"
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    isActive('/admin/reports') ? 'text-[#1D4ED8] bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  Reports
+                </Link>
               </>
             )}
             <Link
@@ -140,7 +164,17 @@ export const Navbar: React.FC = () => {
             {!loading && (
               <>
                 {user ? (
-                  <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-2">
+                    <Link
+                      href="/notifications"
+                      className="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      title="Notifications"
+                    >
+                      <Bell className="w-4 h-4" />
+                      {unreadCount > 0 && (
+                        <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-[#1D4ED8] ring-2 ring-white dark:ring-slate-900 animate-pulse" />
+                      )}
+                    </Link>
                     <Link
                       href="/profile"
                       className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
@@ -222,6 +256,25 @@ export const Navbar: React.FC = () => {
                 className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 Manage rooms
+              </Link>
+              <Link
+                href="/admin/reports"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Operational Reports
+              </Link>
+              <Link
+                href="/notifications"
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between"
+              >
+                <span>Notifications</span>
+                {unreadCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-[#1D4ED8] text-white">
+                    {unreadCount}
+                  </span>
+                )}
               </Link>
             </>
           )}
