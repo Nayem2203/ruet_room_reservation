@@ -45,9 +45,12 @@ export default function OperationalReportsPage() {
   const [data, setData] = useState<ReportSummary | null>(null)
   const [rawRequests, setRawRequests] = useState<RawRequest[]>([])
   const [period, setPeriod] = useState<'30' | '90' | 'all'>('30')
+  const [mountedTime, setMountedTime] = useState<number | null>(null)
 
   useEffect(() => {
+    setMountedTime(Date.now())
     const load = async () => {
+
       const supabase = createClient()
       const { data: auth } = await supabase.auth.getUser()
 
@@ -155,11 +158,12 @@ export default function OperationalReportsPage() {
 
   // Filter requests based on selected period
   const filteredRequests = useMemo(() => {
-    if (period === 'all') return rawRequests
+    if (period === 'all' || !mountedTime) return rawRequests
     const days = period === '30' ? 30 : 90
-    const cutoff = new Date(Date.now() - days * 86400000).toISOString()
+    const cutoff = new Date(mountedTime - days * 86400000).toISOString()
     return rawRequests.filter((r) => r.created_at >= cutoff)
-  }, [rawRequests, period])
+  }, [rawRequests, period, mountedTime])
+
 
   const exportCSV = () => {
     const headers = ['Request Code', 'Status', 'Room Code', 'Room Name', 'Owner Unit', 'Start Time', 'End Time', 'Created At']

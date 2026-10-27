@@ -102,21 +102,85 @@ Access [http://localhost:3000/api/health](http://localhost:3000/api/health) to i
 
 ---
 
+## Role-Based Access Control (RBAC) Matrix
+
+| Capability / Resource | General Student | Club Booking Rep | Approver / Reviewer | Dept / Facility Admin | Super Admin |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Browse Rooms & Check Availability** | Yes | Yes | Yes | Yes | Yes |
+| **Submit Individual Booking Request** | Yes | Yes | Yes | Yes | Yes |
+| **Submit Club/Org Booking Request** | No | Yes (Explicitly authorized) | No | No | Yes |
+| **Register New Student Club / Org** | Yes | Yes | Yes | Yes | Yes |
+| **View Official Printable Application Slip** | Yes (Own) | Yes (Own) | Yes (Routed) | Yes (Scoped) | Yes (All) |
+| **Export iCalendar (.ics) for Confirmed Room** | Yes | Yes | Yes | Yes | Yes |
+| **Approver Review Queue (`/approvals`)** | No (Restricted) | No (Restricted) | Yes (Routed) | Yes (Unit scope) | Yes (All) |
+| **Review Club Registration (`/admin/organizations/review`)**| No (Restricted) | No (Restricted) | DSW / Reviewers | Yes | Yes |
+| **Manage Rooms & Blackout Blocks (`/admin/rooms`)** | No (Restricted) | No (Restricted) | No | Yes (Scoped) | Yes (All) |
+| **View Operational Reports & CSV (`/admin/reports`)** | No (Restricted) | No (Restricted) | No | Yes (Scoped) | Yes (All) |
+| **Inspect Immutable Security Audit Logs (`/admin/audit-logs`)**| No (Restricted) | No (Restricted) | No | Auditor | Yes |
+
+---
+
+## Administrator Operations Guide
+
+### 1. Adding a Room & Configuring Facilities
+1. Sign in with a `facility_admin` or `super_admin` account.
+2. Navigate to **Manage** (`/admin/rooms`).
+3. Fill in the room details: Room Code (e.g., `CSE-SEM-301`), Name, Building, Floor, Capacity, and Owner Unit.
+4. Select the designated **Approval Workflow**.
+5. Rooms are created with `booking_enabled: false` by default for safety until equipment and capacity are inspected. Toggle **Enable Booking** when verified.
+
+### 2. Scheduling Room Maintenance or Blackout Blocks
+1. Go to **Manage** (`/admin/rooms`) → **Schedule Lockout / Block** tab.
+2. Select the room, date, start/end time, block type (`maintenance`, `exam`, `university_event`, `manual_block`), and provide a reason.
+3. Once created, the room's calendar availability will immediately show as blocked, and student booking attempts will be rejected.
+
+### 3. Reviewing Club Registrations
+1. Designated reviewers (e.g., DSW) navigate to **Reviewer** (`/admin/organizations/review`).
+2. Inspect submitted recognition letters, adviser endorsements, and proposed representative information.
+3. Add a **Public Note** (visible to the student) and an **Internal Note** (private audit log).
+4. Select decision: `verified`, `changes_requested`, `under_review`, or `rejected`.
+
+### 4. Authorizing Booking Representatives
+1. Once a club is verified, navigate to the club page → **Admin** → **Members**.
+2. Club administrators can approve membership requests.
+3. Explicitly toggle **Authorize Booking Representative** (`can_apply_for_bookings = true`) only for students permitted to request rooms on behalf of the club.
+
+---
+
+## Database Backup and Disaster Recovery
+
+### Automated Database Backup
+To perform an automated backup of all 20 PostgreSQL tables into a timestamped JSON archive:
+```bash
+node scripts/backup-database.mjs
+```
+The backup archive will be safely generated under `backups/backup-YYYY-MM-DD-HHMMSS.json`.
+
+### Verifying Backup Integrity
+To inspect and verify the integrity of the latest backup archive:
+```bash
+node scripts/verify-backup.mjs
+```
+
+---
+
 ## Verification & Testing Commands
 
-- **Run Test Suite:**
+- **Run Automated Test Suite:**
   ```bash
   npm run test
   ```
-- **Run TypeScript Typecheck:**
+- **Run TypeScript Strict Typecheck:**
   ```bash
   npm run typecheck
-  ```
-- **Run ESLint:**
-  ```bash
-  npm run lint
   ```
 - **Create Production Build:**
   ```bash
   npm run build
   ```
+
+---
+
+## Institutional Reality Notice
+This platform is architected for Rajshahi University of Engineering & Technology (RUET). All academic faculties, departments, and sample room inventories have been seeded using public verified university records. Production booking schedules, approver rosters, and policy lead times must be confirmed by authorized RUET administrative stakeholders before official institutional launch.
+

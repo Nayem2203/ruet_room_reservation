@@ -30,8 +30,9 @@ const DAY_START_HOUR = 8
 const DAY_END_HOUR = 20
 const DAYS_SHOWN = 7
 
-function AvailabilityStrip({ busy }: { busy: BusySlot[] }) {
-  const days = Array.from({ length: DAYS_SHOWN }, (_, i) => new Date(Date.now() + i * 86400000))
+function AvailabilityStrip({ busy, baseTime }: { busy: BusySlot[]; baseTime?: number }) {
+  const days = Array.from({ length: DAYS_SHOWN }, (_, i) => new Date((baseTime || 0) + i * 86400000))
+
 
   return (
     <div className="space-y-3">
@@ -107,9 +108,12 @@ function RoomDetailContent() {
   const [room, setRoom] = useState<RoomDetail | null>(null)
   const [busy, setBusy] = useState<BusySlot[]>([])
   const [loading, setLoading] = useState(true)
+  const [baseTime, setBaseTime] = useState<number>(0)
 
   useEffect(() => {
+    setBaseTime(Date.now())
     const load = async () => {
+
       const supabase = createClient()
       const { data } = await supabase
         .from('rooms')
@@ -224,8 +228,9 @@ function RoomDetailContent() {
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 mt-8">
           <section className="lg:col-span-3 glass-card rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800">
             <h2 className="text-base font-bold text-slate-900 dark:text-white mb-4">Next 7 days</h2>
-            <AvailabilityStrip busy={busy} />
+            <AvailabilityStrip busy={busy} baseTime={baseTime} />
           </section>
+
 
           <div className="lg:col-span-2 space-y-6">
             <section className="glass-card rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800">

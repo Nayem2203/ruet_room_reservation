@@ -37,8 +37,10 @@ export default function MyRequestsPage() {
   const [signedIn, setSignedIn] = useState(true)
   const [tab, setTab] = useState<TabKey>('all')
   const [error, setError] = useState<string | null>(null)
+  const [now, setNow] = useState<number>(0)
 
   useEffect(() => {
+    setNow(Date.now())
     const load = async () => {
       const supabase = createClient()
       const { data: auth } = await supabase.auth.getUser()
@@ -61,19 +63,21 @@ export default function MyRequestsPage() {
   }, [])
 
   const matches = (r: RequestRow): boolean => {
+    const currentTime = now || 0
     switch (tab) {
       case 'active':
         return r.status === 'submitted' || r.status === 'under_review'
       case 'action':
         return r.status === 'changes_requested'
       case 'upcoming':
-        return r.status === 'approved' && new Date(r.end_at).getTime() > Date.now()
+        return r.status === 'approved' && (currentTime === 0 || new Date(r.end_at).getTime() > currentTime)
       case 'closed':
-        return ['rejected', 'cancelled', 'completed'].includes(r.status) || (r.status === 'approved' && new Date(r.end_at).getTime() <= Date.now())
+        return ['rejected', 'cancelled', 'completed'].includes(r.status) || (r.status === 'approved' && currentTime > 0 && new Date(r.end_at).getTime() <= currentTime)
       default:
         return true
     }
   }
+
 
   const visible = rows.filter(matches)
 

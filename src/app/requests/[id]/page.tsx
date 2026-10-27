@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ArrowLeft, CheckCircle2, FileText } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, FileText, Calendar } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { callRpc } from '@/lib/supabase/rpc'
 import { Button } from '@/components/ui/button'
@@ -161,6 +161,13 @@ function RequestDetailContent() {
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-1">{req.event_title}</h1>
           </div>
           <div className="flex items-center gap-2">
+            {req.status === 'approved' && (
+              <a href={`/api/bookings/${req.id}/ics`} download={`${req.request_code}.ics`}>
+                <Button variant="outline" size="sm" className="text-xs">
+                  <Calendar className="w-3.5 h-3.5 mr-1 text-[#0F766E]" /> Calendar (.ics)
+                </Button>
+              </a>
+            )}
             <Link href={`/requests/${req.id}/document`}>
               <Button variant="outline" size="sm" className="text-xs">
                 <FileText className="w-3.5 h-3.5 mr-1 text-[#1D4ED8]" /> Official Slip
@@ -168,6 +175,7 @@ function RequestDetailContent() {
             </Link>
             <Badge variant={meta.variant} icon={false}>{meta.label}</Badge>
           </div>
+
         </div>
 
         <div className="glass-card rounded-2xl p-6 mt-5 border border-slate-200/80 dark:border-slate-800">
