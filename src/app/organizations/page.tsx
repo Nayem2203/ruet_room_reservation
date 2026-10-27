@@ -51,30 +51,34 @@ export default function OrganizationsDirectoryPage() {
   })
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Clubs & University Organizations
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Browse officially recognized student clubs, societies, and departmental teams at RUET
-          </p>
+    <div className="min-h-screen bg-ambient-glow py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-[#60A5FA]">
+              Directorate of Students Welfare (DSW) Affiliated
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-1">
+              Clubs & University Organizations
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Browse officially recognized student clubs, technical societies, and departmental teams at RUET
+            </p>
+          </div>
+
+          <div className="flex space-x-3">
+            <Link href="/organizations/register">
+              <Button variant="primary" size="md">
+                <PlusCircle className="w-4 h-4 mr-2" />
+                Register an Organization
+              </Button>
+            </Link>
+          </div>
         </div>
 
-        <div className="flex space-x-3">
-          <Link href="/organizations/register">
-            <Button variant="primary" size="md">
-              <PlusCircle className="w-4 h-4 mr-2" />
-              Register an Organization
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm mb-8 flex flex-col sm:flex-row gap-4 items-center justify-between">
+        {/* Filter and Search Bar */}
+        <div className="glass-card rounded-2xl p-4 mb-8 flex flex-col sm:flex-row gap-4 items-center justify-between">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 absolute left-3 top-3.5 text-slate-400" />
           <input
@@ -126,7 +130,7 @@ export default function OrganizationsDirectoryPage() {
           {filtered.map((org) => (
             <div
               key={org.id}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
+              className="glass-card rounded-2xl p-6 flex flex-col justify-between border border-slate-200/90 dark:border-slate-800"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -172,6 +176,7 @@ export default function OrganizationsDirectoryPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   )
 }

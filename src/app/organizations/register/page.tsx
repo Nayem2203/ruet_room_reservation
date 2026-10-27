@@ -51,7 +51,6 @@ export default function RegisterOrganizationPage() {
   const [declarationAccepted, setDeclarationAccepted] = useState(false)
 
   useEffect(() => {
-    setValidFrom(new Date().toISOString().split('T')[0])
     const supabase = createClient()
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) {
@@ -126,6 +125,8 @@ export default function RegisterOrganizationPage() {
         }
       }
 
+      const committeeStart = validFrom.trim() || new Date().toISOString().split('T')[0]
+
       // 2. Insert organization record with status 'submitted'
       const { data: orgData, error: orgError } = await supabase
         .from('organizations')
@@ -139,7 +140,7 @@ export default function RegisterOrganizationPage() {
           website_url: websiteUrl.trim() || null,
           verification_status: 'submitted',
           submitted_by: user.id,
-          current_committee_valid_from: validFrom || null,
+          current_committee_valid_from: committeeStart,
           current_committee_valid_until: validUntil || null,
         })
         .select('id')
@@ -174,7 +175,7 @@ export default function RegisterOrganizationPage() {
         organization_role: claimedRole as Database['public']['Tables']['organization_memberships']['Insert']['organization_role'],
         membership_status: 'requested',
         can_apply_for_bookings: false,
-        valid_from: validFrom || null,
+        valid_from: committeeStart,
         valid_until: validUntil || null,
         notes: `Proposed representative for registration submission (Claimed: ${claimedRole})`,
       })

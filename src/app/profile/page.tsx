@@ -125,12 +125,13 @@ export default function ProfilePage() {
   if (!profile) return null
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10">
-      {/* Profile Header Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm mb-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center space-x-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#1D4ED8] to-[#0F766E] text-white flex items-center justify-center text-2xl font-bold shadow-md">
+    <div className="min-h-screen bg-ambient-glow py-10">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Profile Header Card */}
+        <div className="glass-card border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-xl mb-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex items-center space-x-4">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#1D4ED8] to-[#0F766E] text-white flex items-center justify-center text-2xl font-bold shadow-xl shadow-blue-600/20">
               {profile.full_name?.charAt(0) || 'U'}
             </div>
             <div>
@@ -186,7 +187,7 @@ export default function ProfilePage() {
         {/* Left Column: Verification & Status */}
         <div className="lg:col-span-1 space-y-6">
           {/* Institutional Status Explanation Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+          <div className="glass-card border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 shadow-xl">
             <h2 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-3 flex items-center">
               <ShieldCheck className="w-4 h-4 mr-2 text-[#1D4ED8]" /> Verification Status
             </h2>
@@ -235,7 +236,7 @@ export default function ProfilePage() {
 
         {/* Right Column: Organizations & Booking Representation Privileges */}
         <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+          <div className="glass-card border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 shadow-xl">
             <div className="flex justify-between items-center mb-6">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center">
@@ -320,6 +321,7 @@ export default function ProfilePage() {
             )}
           </div>
         </div>
+      </div>
       </div>
     </div>
   )
