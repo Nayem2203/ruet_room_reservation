@@ -1,9 +1,22 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  serverExternalPackages: ["pg", "nodemailer"],
+  onDemandEntries: {
+    // Keep compiled dev pages warm in memory for 1 hour so revisiting routes never triggers recompilation
+    maxInactiveAge: 60 * 60 * 1000,
+    pagesBufferLength: 60,
+  },
+  experimental: {
+    agentUpgrade: "security",
+    optimizePackageImports: ["lucide-react", "date-fns"],
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
+    turbopackFileSystemCacheForDev: true,
+    turbopackFileSystemCacheForBuild: true,
+  },
   headers: async () => [
     {
       source: "/:path*",
@@ -26,6 +39,5 @@ const nextConfig: NextConfig = {
     },
   },
 };
-
 
 export default nextConfig;

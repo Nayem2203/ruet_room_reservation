@@ -1,86 +1,97 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { Suspense, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { apiFetch, ApiClientError, clearApiCache } from '@/frontend/services/api-client'
+import { useAuth } from '@/frontend/hooks/use-auth'
 import { Building2, AlertCircle, ArrowRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/frontend/components/ui/button'
+import { Input } from '@/frontend/components/ui/input'
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const nextParam = searchParams.get('next')
+  const urlError = searchParams.get('error')
+  const { refresh } = useAuth()
+
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(urlError)
+  const [needsConfirm, setNeedsConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setNeedsConfirm(false)
     setLoading(true)
 
+    const cleanEmail = email.trim().toLowerCase()
+
     try {
-      const supabase = createClient()
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
+      const result = await apiFetch<{ redirectTo?: string }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanEmail, password }),
       })
 
-      if (signInError) {
-        if (signInError.message.includes('Email not confirmed')) {
-          setError('Your email is not verified yet. Please check your inbox for the confirmation link.')
-        } else {
-          setError('Invalid email or password. Please verify your credentials.')
-        }
-        setLoading(false)
-        return
-      }
-
-      if (data.session) {
-        router.push('/profile')
-        router.refresh()
-      }
+      clearApiCache()
+      await refresh()
+      const destination =
+        nextParam && nextParam.startsWith('/') ? nextParam : result.redirectTo || '/profile'
+      router.push(destination)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred. Please try again.')
+      if (err instanceof ApiClientError && err.code === 'EMAIL_NOT_CONFIRMED') {
+        setNeedsConfirm(true)
+      }
+      setError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.')
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center px-4 py-16 bg-ambient-glow">
+    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-[var(--background)]">
       <div className="w-full max-w-md">
-        {/* Card Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#1D4ED8] to-[#0F766E] text-white shadow-xl shadow-blue-600/20 mb-4 animate-fade-in">
-            <Building2 className="w-8 h-8" />
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-[#0F3A60] dark:bg-[#1E5F9A] text-white mb-4">
+            <Building2 className="w-6 h-6" strokeWidth={1.75} />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Sign In to RUET Rooms
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            Sign in to RUET Room Portal
           </h1>
         </div>
 
-        {/* Login Form Card */}
-        <div className="glass-card p-8 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xl">
+        <div className="surface-card p-6 sm:p-8">
           {error && (
-            <div className="mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 flex items-start space-x-3 text-red-700 dark:text-red-300 text-xs font-medium">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
-              <span>{error}</span>
+            <div className="mb-6 p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 space-y-2 text-red-700 dark:text-red-300 text-xs font-medium">
+              <div className="flex items-start space-x-3">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+                <span>{error}</span>
+              </div>
+              {needsConfirm && email && (
+                <div className="pl-7">
+                  <Link
+                    href={`/confirm-pending?email=${encodeURIComponent(email.trim().toLowerCase())}`}
+                    className="underline font-bold text-red-800 dark:text-red-200"
+                  >
+                    Resend confirmation email →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <Input
-                label="University Email Address"
-                type="email"
-                placeholder="student@ruet.ac.bd"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
-            </div>
+            <Input
+              label="University Email Address"
+              type="email"
+              placeholder="student@ruet.ac.bd"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
 
             <div>
               <div className="flex justify-between items-center mb-1">
@@ -124,5 +135,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[85vh] flex items-center justify-center text-sm text-slate-500">Loading...</div>}>
+      <LoginFormContent />
+    </Suspense>
   )
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { campusDateKey, campusToIso, checkBookingWindow } from '@/lib/booking/utils'
+import { campusDateKey, campusToIso, checkBookingWindow } from '@/shared/booking/utils'
 
 const room = {
   capacity: 50,
@@ -103,20 +103,27 @@ describe('checkBookingWindow', () => {
   })
 })
 
-describe('booking engine migration', () => {
+describe('PostgreSQL booking engine migration', () => {
   const sql = readFileSync(
-    join(process.cwd(), 'supabase/migrations/20261027000008_booking_engine.sql'),
+    join(process.cwd(), 'db/migrations/20261027000008_booking_engine.sql'),
     'utf8'
   )
 
-  it('removes direct client writes to booking_requests', () => {
-    expect(sql).toMatch(/DROP POLICY IF EXISTS "Applicants can create draft or submitted requests"/)
-    expect(sql).toMatch(/DROP POLICY IF EXISTS "Applicants can update draft requests"/)
+  const rlsSql = readFileSync(
+    join(process.cwd(), 'db/migrations/20261027000007_row_level_security.sql'),
+    'utf8'
+  )
+
+  it('does not allow direct client INSERT/UPDATE policies on booking_requests', () => {
+    expect(rlsSql).toMatch(/ON public\.booking_requests\s+FOR SELECT/i)
+    expect(rlsSql).not.toMatch(/ON public\.booking_requests\s+FOR INSERT/i)
+    expect(rlsSql).not.toMatch(/ON public\.booking_requests\s+FOR UPDATE/i)
   })
 
   it('locks the request row and handles exclusion violations on final approval', () => {
     expect(sql).toMatch(/FOR UPDATE/)
     expect(sql).toMatch(/exclusion_violation/)
+    expect(sql).toMatch(/ROOM_TIME_CONFLICT/)
   })
 
   it('re-checks blocks and conflicts at approval time', () => {
@@ -125,9 +132,9 @@ describe('booking engine migration', () => {
     expect(decide).toMatch(/confirmed_bookings/)
   })
 
-  it('does not expose engine functions to anonymous users', () => {
-    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.create_booking_request[^;]*FROM PUBLIC, anon/)
-    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.decide_booking_request[^;]*FROM PUBLIC, anon/)
+  it('supports draft submission and time updates on resubmission', () => {
+    expect(sql).toMatch(/FUNCTION public\.submit_booking_draft/)
+    expect(sql).toMatch(/FUNCTION public\.resubmit_booking_request/)
   })
 
   it('verifies organization authorization on the server', () => {

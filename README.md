@@ -1,19 +1,19 @@
-# RUET Room Reservation and Management System
+# RUET Room Reservation & Facility Governance Platform
 
-A multi-tenant academic and administrative room booking system for Rajshahi University of Engineering & Technology (RUET).
+A full-stack university room booking, multi-stage approval workflow, club verification, and facility inventory management platform for **Rajshahi University of Engineering & Technology (RUET)** — powered by **Next.js 16 App Router**, **React 19**, **TypeScript**, and standalone **PostgreSQL (`pg`)**.
 
 ---
 
 ## Technology Stack
 
-- **Framework:** Next.js (App Router) + React 19 + TypeScript (Strict Mode)
-- **Styling:** Tailwind CSS + Radix UI / shadcn/ui foundation + Lucide React
-- **Authentication & Sessions:** Supabase Auth with `@supabase/ssr` (HttpOnly, Secure, SameSite cookie sessions)
-- **Database:** PostgreSQL (via Supabase) with 17 normalized tables and Row Level Security (RLS)
-- **Storage:** Supabase Storage (strictly private buckets: `verification-documents`, `templates`, `generated-applications`)
-- **Concurrency Control:** PostgreSQL GiST range exclusion constraints (`tstzrange` overlap checks) preventing double-booking
-- **Validation & Date:** Zod + React Hook Form + `date-fns` (Timezone: `Asia/Dhaka`)
-- **Testing:** Vitest, React Testing Library, and Playwright
+- **Framework:** Next.js 16 (App Router) + React 19 + TypeScript (Strict Mode)
+- **Styling:** Tailwind CSS v4 + Lucide React + Light/Dark Theme Toggle
+- **Database:** Standalone PostgreSQL (`pg` connection pool) with 24 normalized tables, Row Level Security (`current_app_user_id()`), and GiST exclusion constraints (`no_overlapping_confirmed_bookings`)
+- **Authentication & Sessions:** Custom `scrypt` password hashing (`crypto.scrypt`) + HttpOnly `ruet_session` cookies backed by SHA-256 hashed tokens in `public.user_sessions`
+- **Private Storage & Official PDFs:** Local filesystem private storage (`./storage`) protected by MIME + magic-byte inspection, path-traversal guards, HMAC-signed download tokens, and server-side A4 PDF generation via `pdf-lib`
+- **Email & Notifications:** Outgoing notification queue with `nodemailer` SMTP transport, exponential retry backoff, and `dev_log` fallback
+- **Validation & Timezone:** Zod (`Asia/Dhaka` / `UTC+06:00` campus schedule alignment)
+- **Testing:** Vitest
 
 ---
 
@@ -21,34 +21,33 @@ A multi-tenant academic and administrative room booking system for Rajshahi Univ
 
 ```text
 ruet_room_reservation/
-├── docs/                             # Specification packs and phase reports
-│   ├── implementation-analysis.md    # Comprehensive system architecture analysis
-│   └── phase-reports/                # Checkpoint reports for every phase
+├── db/
+│   ├── migrations/                   # 9 pure-PostgreSQL migrations
+│   └── seed.sql                      # 4 faculties, 18 RUET departments, 20 units, 25 rooms
+├── scripts/
+│   ├── migrate.mjs                   # Runs db/migrations/*.sql idempotently
+│   ├── seed.mjs                      # Executes db/seed.sql
+│   ├── backup-database.mjs           # Exports all 24 tables to backups/*.json
+│   ├── verify-backup.mjs             # Validates latest JSON backup archive
+│   └── restore-database.mjs          # Transactional restore into PostgreSQL
 ├── src/
-│   ├── app/                          # Next.js App Router (pages and API handlers)
-│   │   ├── (public)/                 # Public discovery pages
-│   │   ├── (auth)/                   # Authentication pages
-│   │   ├── (applicant)/              # Applicant dashboard & booking wizard
-│   │   ├── (department)/             # Department admin scoped views
-│   │   ├── (central-admin)/          # Central facility admin scoped views
-│   │   ├── (super-admin)/            # Global platform administration
-│   │   └── api/health/route.ts       # System health check route handler
-│   ├── lib/supabase/                 # Supabase client factories
-│   │   ├── client.ts                 # Browser client (public anon key)
-│   │   ├── server.ts                 # Server client (SSR cookies)
-│   │   └── admin.ts                  # Server-only admin client (service-role key)
-│   ├── server/                       # Server-side business logic and utilities
-│   │   ├── auth/get-session.ts       # Secure user session resolution
-│   │   ├── permissions/              # Scoped RBAC guards and assertions
-│   │   ├── audit/audit-logger.ts     # Sanitized structured audit logging
-│   │   ├── errors/app-error.ts       # Standardized API error responses
-│   │   └── validators/env.validator.ts # Zod environment validation
-│   └── types/database.types.ts       # Generated TypeScript database types
-├── supabase/
-│   ├── migrations/                   # 7 versioned PostgreSQL migrations
-│   └── seed.sql                      # Verified RUET faculties and 18 departments seed
-├── tests/unit/                       # Vitest unit test suites
-└── vitest.config.ts                  # Vitest configuration
+│   ├── app/                          # Next.js pages and REST API route handlers
+│   ├── components/                   # Shared UI, Navbar, ThemeProvider/ThemeToggle
+│   ├── lib/
+│   │   ├── api/client.ts             # Cookie-authenticated API fetch wrapper
+│   │   ├── auth/                     # Client auth store & hooks
+│   │   ├── booking/utils.ts          # Asia/Dhaka date/time & availability checks
+│   │   └── db/pool.ts                # Server-only pg Pool & transaction helpers
+│   ├── server/
+│   │   ├── auth/                     # Password hashing, session management, guards
+│   │   ├── audit/audit-logger.ts     # Structured PostgreSQL audit logging
+│   │   ├── notifications/            # In-app + nodemailer queue & retry processor
+│   │   ├── pdf/                      # pdf-lib official A4 slip & certificate engine
+│   │   ├── permissions/              # Scoped RBAC & organization guards
+│   │   ├── storage/                  # Private file storage & HMAC download tokens
+│   │   └── validators/               # Zod request & environment validators
+│   └── types/database.types.ts       # TypeScript table definitions
+└── tests/unit/                       # Vitest unit test suites
 ```
 
 ---
@@ -56,9 +55,8 @@ ruet_room_reservation/
 ## Getting Started
 
 ### 1. Prerequisites
-- Node.js v20+ LTS installed
-- npm or pnpm installed
-- A Supabase project (local CLI or cloud-hosted at [supabase.com](https://supabase.com))
+- Node.js v20+ LTS and npm
+- PostgreSQL 16+ (with `uuid-ossp` and `btree_gist` extensions available — both are included in standard PostgreSQL builds)
 
 ### 2. Environment Configuration
 Copy `.env.example` to `.env.local`:
@@ -67,120 +65,66 @@ Copy `.env.example` to `.env.local`:
 cp .env.example .env.local
 ```
 
-Fill in your Supabase project credentials in `.env.local`:
+Configure your PostgreSQL connection and session secret in `.env.local`:
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+DATABASE_URL=postgresql://postgres:your_password@localhost:5432/ruet_rooms
+SESSION_SECRET=replace-with-a-random-32-character-secret
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_DEFAULT_TIMEZONE=Asia/Dhaka
+STORAGE_ROOT=./storage
 ```
+
+*(Optional SMTP configuration: set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` to send real outgoing emails; otherwise emails are logged in `dev_log` mode.)*
 
 ### 3. Database Migrations & Seeding
-Apply migrations from `supabase/migrations/` in sequential order against your PostgreSQL instance:
-1. `20261027000001_core_academic_units.sql`
-2. `20261027000002_profiles_and_roles.sql`
-3. `20261027000003_organizations_and_memberships.sql`
-4. `20261027000004_rooms_and_facilities.sql`
-5. `20261027000005_workflows_and_bookings.sql`
-6. `20261027000006_documents_notifications_audit.sql`
-7. `20261027000007_row_level_security.sql`
+Run the PostgreSQL migration runner and seed script:
 
-Then run the repeatable seed script:
 ```bash
-# Using Supabase CLI:
-supabase db reset
-# Or execute supabase/seed.sql directly via SQL editor / psql
+npm run db:migrate
+npm run db:seed
 ```
 
-### 4. Running the Development Server
+This creates all 24 domain tables, booking engine SQL functions (`create_booking_request`, `submit_booking_draft`, `decide_booking_request`, `cancel_booking_request`, `resubmit_booking_request`), GiST anti-double-booking constraints, and seeds RUET's 4 faculties, 18 departments, 20 facility units, workflows, and 25 rooms.
+
+### 4. Bootstrapping Super Admin & Department Admins
+Create or promote a Super Admin user directly from the terminal:
+
+```bash
+npm run admin:bootstrap -- --email admin@ruet.ac.bd --name "RUET Super Admin" --password "StrongPassword123!"
+```
+
+Assign a Department Admin for a specific department (e.g., `CSE`):
+
+```bash
+npm run admin:assign-dept -- --email head.cse@ruet.ac.bd --dept CSE
+```
+
+### 5. Running the Development Server
+
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) to view the application.  
-Access [http://localhost:3000/api/health](http://localhost:3000/api/health) to inspect the system health status.
+
+- App URL: [http://localhost:3000](http://localhost:3000)
+- Health endpoint: [http://localhost:3000/api/health](http://localhost:3000/api/health)
 
 ---
 
-## Role-Based Access Control (RBAC) Matrix
+## Backup & Disaster Recovery Commands
 
-| Capability / Resource | General Student | Club Booking Rep | Approver / Reviewer | Dept / Facility Admin | Super Admin |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Browse Rooms & Check Availability** | Yes | Yes | Yes | Yes | Yes |
-| **Submit Individual Booking Request** | Yes | Yes | Yes | Yes | Yes |
-| **Submit Club/Org Booking Request** | No | Yes (Explicitly authorized) | No | No | Yes |
-| **Register New Student Club / Org** | Yes | Yes | Yes | Yes | Yes |
-| **View Official Printable Application Slip** | Yes (Own) | Yes (Own) | Yes (Routed) | Yes (Scoped) | Yes (All) |
-| **Export iCalendar (.ics) for Confirmed Room** | Yes | Yes | Yes | Yes | Yes |
-| **Approver Review Queue (`/approvals`)** | No (Restricted) | No (Restricted) | Yes (Routed) | Yes (Unit scope) | Yes (All) |
-| **Review Club Registration (`/admin/organizations/review`)**| No (Restricted) | No (Restricted) | DSW / Reviewers | Yes | Yes |
-| **Manage Rooms & Blackout Blocks (`/admin/rooms`)** | No (Restricted) | No (Restricted) | No | Yes (Scoped) | Yes (All) |
-| **View Operational Reports & CSV (`/admin/reports`)** | No (Restricted) | No (Restricted) | No | Yes (Scoped) | Yes (All) |
-| **Inspect Immutable Security Audit Logs (`/admin/audit-logs`)**| No (Restricted) | No (Restricted) | No | Auditor | Yes |
-
----
-
-## Administrator Operations Guide
-
-### 1. Adding a Room & Configuring Facilities
-1. Sign in with a `facility_admin` or `super_admin` account.
-2. Navigate to **Manage** (`/admin/rooms`).
-3. Fill in the room details: Room Code (e.g., `CSE-SEM-301`), Name, Building, Floor, Capacity, and Owner Unit.
-4. Select the designated **Approval Workflow**.
-5. Rooms are created with `booking_enabled: false` by default for safety until equipment and capacity are inspected. Toggle **Enable Booking** when verified.
-
-### 2. Scheduling Room Maintenance or Blackout Blocks
-1. Go to **Manage** (`/admin/rooms`) → **Schedule Lockout / Block** tab.
-2. Select the room, date, start/end time, block type (`maintenance`, `exam`, `university_event`, `manual_block`), and provide a reason.
-3. Once created, the room's calendar availability will immediately show as blocked, and student booking attempts will be rejected.
-
-### 3. Reviewing Club Registrations
-1. Designated reviewers (e.g., DSW) navigate to **Reviewer** (`/admin/organizations/review`).
-2. Inspect submitted recognition letters, adviser endorsements, and proposed representative information.
-3. Add a **Public Note** (visible to the student) and an **Internal Note** (private audit log).
-4. Select decision: `verified`, `changes_requested`, `under_review`, or `rejected`.
-
-### 4. Authorizing Booking Representatives
-1. Once a club is verified, navigate to the club page → **Admin** → **Members**.
-2. Club administrators can approve membership requests.
-3. Explicitly toggle **Authorize Booking Representative** (`can_apply_for_bookings = true`) only for students permitted to request rooms on behalf of the club.
-
----
-
-## Database Backup and Disaster Recovery
-
-### Automated Database Backup
-To perform an automated backup of all 20 PostgreSQL tables into a timestamped JSON archive:
 ```bash
-node scripts/backup-database.mjs
-```
-The backup archive will be safely generated under `backups/backup-YYYY-MM-DD-HHMMSS.json`.
-
-### Verifying Backup Integrity
-To inspect and verify the integrity of the latest backup archive:
-```bash
-node scripts/verify-backup.mjs
+npm run db:backup         # Export all tables to backups/backup-*.json
+npm run db:verify-backup  # Validate backup archive structure and row counts
+npm run db:restore        # Restore latest (or specified) backup archive transactionally
 ```
 
 ---
 
 ## Verification & Testing Commands
 
-- **Run Automated Test Suite:**
-  ```bash
-  npm run test
-  ```
-- **Run TypeScript Strict Typecheck:**
-  ```bash
-  npm run typecheck
-  ```
-- **Create Production Build:**
-  ```bash
-  npm run build
-  ```
-
----
-
-## Institutional Reality Notice
-This platform is architected for Rajshahi University of Engineering & Technology (RUET). All academic faculties, departments, and sample room inventories have been seeded using public verified university records. Production booking schedules, approver rosters, and policy lead times must be confirmed by authorized RUET administrative stakeholders before official institutional launch.
-
+```bash
+npm run typecheck         # TypeScript strict typecheck
+npm run lint              # ESLint check
+npm run test              # Vitest unit test suite
+npm run build             # Production Next.js build
+```

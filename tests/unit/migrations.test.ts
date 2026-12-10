@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 
-describe('Supabase Migrations & Schema Integrity', () => {
-  const migrationsDir = path.resolve(__dirname, '../../supabase/migrations')
+describe('PostgreSQL Migrations & Schema Integrity', () => {
+  const migrationsDir = path.resolve(__dirname, '../../db/migrations')
 
-  it('should have all 9 migration files present', () => {
+  it('should have all 12 migration files present in db/migrations', () => {
     const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql'))
-    expect(files.length).toBe(9)
+    expect(files.length).toBe(12)
 
     expect(files).toContain('20261027000001_core_academic_units.sql')
     expect(files).toContain('20261027000002_profiles_and_roles.sql')
@@ -18,18 +18,35 @@ describe('Supabase Migrations & Schema Integrity', () => {
     expect(files).toContain('20261027000007_row_level_security.sql')
     expect(files).toContain('20261027000008_booking_engine.sql')
     expect(files).toContain('20261027000009_reports_and_blocks.sql')
+    expect(files).toContain('20261027000010_auditorium_cafeteria_workflow.sql')
+    expect(files).toContain('20261027000011_governance_separation_of_duties.sql')
+    expect(files).toContain('20261027000012_security_office_seen.sql')
   })
 
-  it('migration 001 should define faculties, departments, and facility_units', () => {
+  it('migrations should contain zero Supabase auth.uid(), auth.users, or supabase references', () => {
+    const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql'))
+    for (const file of files) {
+      const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf-8')
+      expect(sql).not.toMatch(/\bauth\.uid\b/i)
+      expect(sql).not.toMatch(/\bauth\.users\b/i)
+      expect(sql).not.toMatch(/supabase/i)
+    }
+  })
+
+  it('migration 001 should define faculties, departments, facility_units, and app_settings', () => {
     const sql = fs.readFileSync(path.join(migrationsDir, '20261027000001_core_academic_units.sql'), 'utf-8')
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.faculties')
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.departments')
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.facility_units')
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.app_settings')
     expect(sql).toContain('needs_admin_review BOOLEAN NOT NULL DEFAULT TRUE')
   })
 
-  it('migration 002 should define profiles, role_assignments, and auth trigger', () => {
+  it('migration 002 should define auth_users, user_sessions, current_app_user_id(), profiles, and role_assignments', () => {
     const sql = fs.readFileSync(path.join(migrationsDir, '20261027000002_profiles_and_roles.sql'), 'utf-8')
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.auth_users')
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.user_sessions')
+    expect(sql).toContain('current_app_user_id()')
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.profiles')
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.role_assignments')
     expect(sql).toContain('handle_new_user()')
@@ -61,10 +78,11 @@ describe('Supabase Migrations & Schema Integrity', () => {
     expect(sql).toContain('EXCLUDE USING gist')
   })
 
-  it('migration 007 should enable RLS on all tables and create security functions', () => {
+  it('migration 007 should enable RLS on domain tables using current_app_user_id()', () => {
     const sql = fs.readFileSync(path.join(migrationsDir, '20261027000007_row_level_security.sql'), 'utf-8')
     expect(sql).toContain('ENABLE ROW LEVEL SECURITY')
     expect(sql).toContain('public.is_super_admin()')
     expect(sql).toContain('public.has_scoped_role')
+    expect(sql).toContain('public.current_app_user_id()')
   })
 })

@@ -1,14 +1,18 @@
 'use client'
 
-import React, { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import React, { Suspense, useState } from 'react'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { apiFetch } from '@/frontend/services/api-client'
 import { AlertCircle, ArrowRight, CheckCircle2, Lock } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/frontend/components/ui/button'
+import { Input } from '@/frontend/components/ui/input'
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const token = searchParams.get('token') || ''
+
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
@@ -18,12 +22,16 @@ export default function ResetPasswordPage() {
     e.preventDefault()
     setMessage(null)
 
+    if (!token) {
+      setStatus('error')
+      setMessage('Missing password reset token. Please request a new reset link.')
+      return
+    }
     if (password.length < 8) {
       setStatus('error')
       setMessage('New password must be at least 8 characters long.')
       return
     }
-
     if (password !== confirmPassword) {
       setStatus('error')
       setMessage('Passwords do not match.')
@@ -33,43 +41,38 @@ export default function ResetPasswordPage() {
     setStatus('loading')
 
     try {
-      const supabase = createClient()
-      const { error } = await supabase.auth.updateUser({
-        password: password,
+      await apiFetch('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token, password }),
       })
 
-      if (error) {
-        setStatus('error')
-        setMessage(error.message)
-      } else {
-        setStatus('success')
-        setMessage('Your password has been reset successfully! Redirecting to login...')
-        setTimeout(() => {
-          router.push('/login')
-        }, 2000)
-      }
-    } catch {
+      setStatus('success')
+      setMessage('Your password has been reset successfully! Redirecting to login...')
+      setTimeout(() => {
+        router.push('/login')
+      }, 1800)
+    } catch (err: unknown) {
       setStatus('error')
-      setMessage('Failed to update password. Please try again.')
+      setMessage(err instanceof Error ? err.message : 'Failed to update password.')
     }
   }
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#1D4ED8] to-[#0F766E] text-white shadow-lg mb-4">
-            <Lock className="w-7 h-7" />
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-[#0F3A60] dark:bg-[#1E5F9A] text-white mb-4">
+            <Lock className="w-6 h-6" strokeWidth={1.75} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Set New Password
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            Set new password
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Choose a strong, secure password for your RUET account
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+            Choose a strong password for your RUET account
           </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none">
+        <div className="surface-card p-6 sm:p-8">
           {status === 'success' ? (
             <div className="text-center space-y-3">
               <div className="inline-flex p-3 rounded-full bg-emerald-100 text-emerald-600 mb-2">
@@ -115,10 +118,24 @@ export default function ResetPasswordPage() {
               >
                 Update Password <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
+
+              <div className="text-center pt-2">
+                <Link href="/login" className="text-xs text-slate-500 hover:underline">
+                  Back to Sign In
+                </Link>
+              </div>
             </form>
           )}
         </div>
       </div>
     </div>
+  )
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[80vh] flex items-center justify-center text-sm text-slate-500">Loading...</div>}>
+      <ResetPasswordContent />
+    </Suspense>
   )
 }

@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { apiFetch, ApiClientError } from '@/frontend/services/api-client'
 import { Building2, AlertCircle, ArrowRight, ShieldAlert } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/frontend/components/ui/button'
+import { Input } from '@/frontend/components/ui/input'
 
 interface DepartmentOption {
   id: string
@@ -24,89 +24,92 @@ export default function SignUpPage() {
   const [studentOrStaffId, setStudentOrStaffId] = useState('')
   const [departments, setDepartments] = useState<DepartmentOption[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
 
-  // Fetch departments from database
   useEffect(() => {
-    const supabase = createClient()
-    supabase
-      .from('departments')
-      .select('id, name, code')
-      .eq('is_active', true)
-      .order('name', { ascending: true })
-      .then(({ data, error }) => {
-        if (data && !error) {
-          setDepartments(data)
-          if (data.length > 0) {
-            setDepartmentId(data[0].id)
-          }
+    apiFetch<{ departments: DepartmentOption[] }>('/api/departments')
+      .then((res) => {
+        if (res.departments && res.departments.length > 0) {
+          setDepartments(res.departments)
+          setDepartmentId(res.departments[0].id)
         }
       })
+      .catch(() => {})
   }, [])
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setFieldErrors({})
 
+    const nextFieldErrors: Record<string, string> = {}
+    if (fullName.trim().length < 2) {
+      nextFieldErrors.fullName = 'Full name must be at least 2 characters.'
+    }
     if (password.length < 8) {
-      setError('Password must be at least 8 characters long.')
+      nextFieldErrors.password = 'Password must be at least 8 characters long.'
+    }
+    const departmentRequired = userCategory === 'student' || userCategory === 'faculty'
+    if (departmentRequired && !departmentId) {
+      nextFieldErrors.departmentId = 'Please select your academic department.'
+    }
+    if (userCategory === 'student' && !studentOrStaffId.trim()) {
+      nextFieldErrors.studentOrStaffId = 'Student roll number is required for student accounts.'
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors)
+      setError(Object.values(nextFieldErrors).join(' · '))
       return
     }
 
     setLoading(true)
 
     try {
-      const supabase = createClient()
       const normalizedEmail = email.trim().toLowerCase()
-
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          data: {
-            full_name: fullName.trim(),
-            user_category: userCategory,
-            department_id: departmentId || null,
-            student_or_staff_id: studentOrStaffId.trim() || null,
-          },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
+      const res = await apiFetch<{ devVerificationUrl?: string }>('/api/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: normalizedEmail,
+          password,
+          userCategory,
+          departmentId: departmentId || null,
+          studentOrStaffId: studentOrStaffId.trim() || null,
+        }),
       })
 
-      if (signUpError) {
-        setError(signUpError.message)
-        setLoading(false)
-        return
-      }
-
-      if (data.user) {
-        router.push(`/confirm-pending?email=${encodeURIComponent(normalizedEmail)}`)
-      }
+      const devParam = res.devVerificationUrl
+        ? `&devUrl=${encodeURIComponent(res.devVerificationUrl)}`
+        : ''
+      router.push(`/confirm-pending?email=${encodeURIComponent(normalizedEmail)}${devParam}`)
     } catch (err: unknown) {
+      if (err instanceof ApiClientError && err.fieldErrors) {
+        const mapped: Record<string, string> = {}
+        for (const [k, msgs] of Object.entries(err.fieldErrors)) {
+          if (msgs?.length) mapped[k] = msgs[0]
+        }
+        setFieldErrors(mapped)
+      }
       setError(err instanceof Error ? err.message : 'Sign up failed. Please try again.')
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-[85vh] flex items-center justify-center px-4 py-16 bg-ambient-glow">
+    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12 bg-[var(--background)]">
       <div className="w-full max-w-lg">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#1D4ED8] to-[#0F766E] text-white shadow-xl shadow-blue-600/20 mb-4 animate-fade-in">
-            <Building2 className="w-8 h-8" />
+        <div className="text-center mb-6">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-[#0F3A60] dark:bg-[#1E5F9A] text-white mb-4">
+            <Building2 className="w-6 h-6" strokeWidth={1.75} />
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
             Create RUET Account
           </h1>
-          <p className="text-xs text-slate-500 mt-1.5 font-medium">
-            Register to book university spaces and manage campus organizations
-          </p>
         </div>
 
-        {/* Card */}
-        <div className="glass-card p-8 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-2xl">
-          {/* Institutional Transparency Callout */}
+        <div className="surface-card p-6 sm:p-8">
           <div className="mb-6 p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-start space-x-3 text-blue-900 dark:text-blue-300 text-xs">
             <ShieldAlert className="w-5 h-5 flex-shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
             <div>
@@ -129,6 +132,7 @@ export default function SignUpPage() {
               placeholder="e.g. Md. Abdullah Al Nayem"
               required
               value={fullName}
+              error={fieldErrors.fullName}
               onChange={(e) => setFullName(e.target.value)}
             />
 
@@ -138,52 +142,84 @@ export default function SignUpPage() {
               placeholder="student@ruet.ac.bd"
               required
               value={email}
+              error={fieldErrors.email}
               onChange={(e) => setEmail(e.target.value)}
               helperText="Use your institutional email address for identification"
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200 uppercase mb-1.5">
-                  User Category <span className="text-red-500">*</span>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+                  User category <span className="text-[var(--danger)]">*</span>
                 </label>
                 <select
                   value={userCategory}
-                  onChange={(e) => setUserCategory(e.target.value as 'student' | 'faculty' | 'staff' | 'other')}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                  onChange={(e) => {
+                    const nextCat = e.target.value as 'student' | 'faculty' | 'staff' | 'other'
+                    setUserCategory(nextCat)
+                    if (nextCat === 'staff' || nextCat === 'other') {
+                      setDepartmentId('')
+                    } else if (!departmentId && departments.length > 0) {
+                      setDepartmentId(departments[0].id)
+                    }
+                  }}
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-[var(--surface)] text-slate-900 dark:text-slate-100 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5F9A]"
                 >
                   <option value="student">Student</option>
                   <option value="faculty">Faculty Member</option>
-                  <option value="staff">Staff Member</option>
+                  <option value="staff">Staff / Administrative Officer</option>
                   <option value="other">Other / Affiliate</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-200 uppercase mb-1.5">
-                  Department <span className="text-red-500">*</span>
+                <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1.5">
+                  Department{' '}
+                  {userCategory === 'student' || userCategory === 'faculty' ? (
+                    <span className="text-[var(--danger)]">*</span>
+                  ) : (
+                    <span className="text-slate-400 font-normal">(optional)</span>
+                  )}
                 </label>
                 <select
                   value={departmentId}
                   onChange={(e) => setDepartmentId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                  className={`w-full px-3 py-1.5 rounded-lg border bg-[var(--surface)] text-slate-900 dark:text-slate-100 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E5F9A] ${
+                    fieldErrors.departmentId
+                      ? 'border-[var(--danger)]'
+                      : 'border-slate-300 dark:border-slate-700'
+                  }`}
                 >
+                  {(userCategory === 'staff' || userCategory === 'other') && (
+                    <option value="">No department / Central office</option>
+                  )}
                   {departments.map((dept) => (
                     <option key={dept.id} value={dept.id}>
                       {dept.name} ({dept.code})
                     </option>
                   ))}
                 </select>
+                {fieldErrors.departmentId && (
+                  <p role="alert" className="text-xs text-[var(--danger)] mt-1">
+                    {fieldErrors.departmentId}
+                  </p>
+                )}
               </div>
             </div>
 
             <Input
-              label="Student Roll or Staff ID"
+              label={userCategory === 'student' ? 'Student Roll' : 'Staff / Employee ID (optional)'}
               type="text"
-              placeholder="e.g. 2003001"
+              placeholder={userCategory === 'student' ? 'e.g. 2203026' : 'e.g. EMP-104'}
+              required={userCategory === 'student'}
               value={studentOrStaffId}
+              error={fieldErrors.studentOrStaffId}
               onChange={(e) => setStudentOrStaffId(e.target.value)}
-              helperText="Helps verify student identity for approved access"
+              helperText={
+                userCategory === 'student'
+                  ? 'Required for student accounts to verify institutional identity'
+                  : 'Optional identifier for faculty or administrative staff'
+              }
             />
 
             <Input
@@ -192,6 +228,7 @@ export default function SignUpPage() {
               placeholder="••••••••"
               required
               value={password}
+              error={fieldErrors.password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
             />

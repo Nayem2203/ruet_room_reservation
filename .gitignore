@@ -47,3 +47,7 @@ next-env.d.ts
 # backups
 /backups/
 
+# private local storage
+/storage/
+
+

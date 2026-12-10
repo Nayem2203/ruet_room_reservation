@@ -1,12 +1,55 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import { Suspense } from 'react'
-import { Navbar } from '@/components/layout/Navbar'
+import { Plus_Jakarta_Sans, Space_Grotesk, JetBrains_Mono, Noto_Sans_Bengali } from 'next/font/google'
+import { Navbar } from '@/frontend/components/layout/Navbar'
+import { MobileBottomNav } from '@/frontend/components/layout/MobileBottomNav'
+import { SiteFooter } from '@/frontend/components/layout/SiteFooter'
+import { ThemeProvider } from '@/frontend/components/theme/ThemeProvider'
+import { LocaleProvider } from '@/frontend/components/i18n/LocaleProvider'
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jakarta',
+  display: 'swap',
+})
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-display',
+  display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+})
+
+const notoSansBengali = Noto_Sans_Bengali({
+  subsets: ['bengali'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-noto-bn',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: 'RUET Room Reservation System | Rajshahi University of Engineering & Technology',
-  description: 'Official academic and central room booking portal for students, faculties, departments, and university clubs at RUET.',
+  description:
+    'Official academic and central room booking portal for students, faculties, departments, and university clubs at RUET.',
 }
+
+const themeInitScript = `
+(function(){
+  try {
+    var t = localStorage.getItem('ruet_theme_preference');
+    var d = t === 'dark' || ((!t || t === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (d) document.documentElement.classList.add('dark');
+  } catch(e) {}
+})();
+`
 
 export default function RootLayout({
   children,
@@ -14,18 +57,34 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className="h-full">
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] dark:bg-[#0B1220] text-[#0F172A] dark:text-[#F1F5F9]">
-        <Suspense fallback={<div className="h-16 border-b border-slate-200 dark:border-slate-800" />}>
-          <Navbar />
-        </Suspense>
-        <main className="flex-1 w-full">
-          {children}
-        </main>
-        <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-8 px-4 text-center text-xs text-slate-500">
-          <p>© 2026 Rajshahi University of Engineering & Technology (RUET). All rights reserved.</p>
-          <p className="mt-1">Kazla, Rajshahi-6204, Bangladesh • Directorate of Students Welfare (DSW)</p>
-        </footer>
+    <html
+      lang="en"
+      className={`h-full ${plusJakartaSans.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} ${notoSansBengali.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        <ThemeProvider>
+          <LocaleProvider>
+            <Suspense
+              fallback={
+                <div className="h-[52px] border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900" />
+              }
+            >
+              <Navbar />
+            </Suspense>
+            <main id="main-content" className="flex-1 w-full pb-20 md:pb-0">
+              {children}
+            </main>
+            <SiteFooter />
+            <MobileBottomNav />
+          </LocaleProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

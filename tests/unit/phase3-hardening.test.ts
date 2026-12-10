@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { checkRateLimit } from '@/lib/security/rate-limit'
-import { sanitizeErrorMessage } from '@/lib/security/safe-error'
+import { checkRateLimit } from '@/shared/security/rate-limit'
+import { sanitizeErrorMessage } from '@/shared/security/safe-error'
 
 describe('Phase 3: System Hardening & Security Review', () => {
-  it('next.config.ts must configure critical HTTP security headers', () => {
+  it('next.config.ts must configure critical HTTP security headers and external packages', () => {
     const configContent = fs.readFileSync(path.resolve(process.cwd(), 'next.config.ts'), 'utf-8')
     expect(configContent).toContain('X-Frame-Options')
     expect(configContent).toContain('DENY')
@@ -14,6 +14,7 @@ describe('Phase 3: System Hardening & Security Review', () => {
     expect(configContent).toContain('Referrer-Policy')
     expect(configContent).toContain('Permissions-Policy')
     expect(configContent).toContain('Strict-Transport-Security')
+    expect(configContent).toContain('serverExternalPackages')
   })
 
   it('rate limiter should allow requests within threshold and block when exceeded', () => {
@@ -24,19 +25,18 @@ describe('Phase 3: System Hardening & Security Review', () => {
     expect(checkRateLimit(testId, options).success).toBe(true)
     expect(checkRateLimit(testId, options).success).toBe(true)
 
-    // 4th request must be blocked
     const blocked = checkRateLimit(testId, options)
     expect(blocked.success).toBe(false)
     expect(blocked.remaining).toBe(0)
   })
 
   it('safe-error sanitizer must mask database connection strings and JWT secrets', () => {
-    const rawPostgresLeak = 'Unhandled error at postgres://postgres:supersecretpassword@db.supabase.co:5432/postgres'
+    const rawPostgresLeak = 'Unhandled error at postgres://postgres:supersecretpassword@localhost:5432/ruet'
     const sanitized = sanitizeErrorMessage(rawPostgresLeak)
     expect(sanitized).not.toContain('supersecretpassword')
     expect(sanitized).not.toContain('postgres://')
 
-    const rawJwtLeak = 'Failed verifying token eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
+    const rawJwtLeak = 'Failed verifying token eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'
     expect(sanitizeErrorMessage(rawJwtLeak)).not.toContain('eyJhbGciOi')
   })
 
@@ -46,22 +46,28 @@ describe('Phase 3: System Hardening & Security Review', () => {
   })
 })
 
-describe('Phase 3: RUET Verified Inventory & Seed Coverage', () => {
-  const seedContent = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed.sql'), 'utf-8')
+describe('Phase 3: RUET Verified Inventory & PostgreSQL Seed Coverage', () => {
+  const seedContent = fs.readFileSync(path.resolve(process.cwd(), 'db/seed.sql'), 'utf-8')
 
-  it('seed.sql must include all 18 verified RUET departments', () => {
+  it('db/seed.sql must include all 18 verified RUET departments across 4 faculties', () => {
+    const faculties = ['FCE', 'FECE', 'FME', 'FASH']
+    for (const f of faculties) {
+      expect(seedContent).toContain(`'${f}'`)
+    }
+
     const depts = [
       'CE', 'ARCH', 'URP', 'BECM',
       'EEE', 'CSE', 'ECE', 'ETE',
       'ME', 'IPE', 'GCE', 'MTE', 'ChE', 'MSE',
-      'MATH', 'PHY', 'CHEM', 'HUM'
+      'MATH', 'PHY', 'CHEM', 'HUM',
     ]
     for (const code of depts) {
       expect(seedContent).toContain(`'${code}'`)
     }
+    expect(seedContent).toContain('needs_admin_review')
   })
 
-  it('seed.sql must include authentic verified RUET rooms', () => {
+  it('db/seed.sql must include authentic verified RUET rooms', () => {
     expect(seedContent).toContain('RUET-AUD-CENTRAL')
     expect(seedContent).toContain('RUET-VCONF-01')
     expect(seedContent).toContain('RUET-LIB-SEM')
@@ -73,8 +79,15 @@ describe('Phase 3: RUET Verified Inventory & Seed Coverage', () => {
     expect(seedContent).toContain('ARCH-JURY-301')
   })
 
-  it('backup and recovery scripts must be present and valid', () => {
+  it('PostgreSQL backup, verification, and restore scripts must be present', () => {
     expect(fs.existsSync(path.resolve(process.cwd(), 'scripts/backup-database.mjs'))).toBe(true)
     expect(fs.existsSync(path.resolve(process.cwd(), 'scripts/verify-backup.mjs'))).toBe(true)
+    expect(fs.existsSync(path.resolve(process.cwd(), 'scripts/restore-database.mjs'))).toBe(true)
+    const restoreContent = fs.readFileSync(
+      path.resolve(process.cwd(), 'scripts/restore-database.mjs'),
+      'utf-8'
+    )
+    expect(restoreContent).toContain('DATABASE_URL')
+    expect(restoreContent).toContain("from 'pg'")
   })
 })

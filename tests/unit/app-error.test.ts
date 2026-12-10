@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { AppError } from '@/server/errors/app-error'
+import { AppError } from '@/backend/errors/app-error'
 
 describe('AppError Suite', () => {
   it('should construct a standard bad request error', () => {
